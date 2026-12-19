@@ -17,5 +17,6 @@
 
   <ItemGroup>
     <Resource Include="App.ico" />
+    <Resource Include="AppLogo.png" />
   </ItemGroup>
 </Project>

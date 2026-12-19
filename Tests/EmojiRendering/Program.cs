@@ -176,6 +176,11 @@ class Program
                 var selector = (ComboBox)window.FindName("BackgroundSelector");
                 var grid = (ListBox)window.FindName("EmojiGrid");
                 var preview = (Image)window.FindName("IconPreview");
+                var headerIcon = (Image)window.FindName("HeaderAppIcon");
+                if (headerIcon.Width < 64 || headerIcon.Height < 64 ||
+                    headerIcon.Source is not BitmapSource headerBitmap ||
+                    headerBitmap.PixelWidth < 256 || headerBitmap.PixelHeight < 256)
+                    throw new Exception("The header icon must use the larger, high-resolution image.");
                 if (selector.IsEnabled || selector.SelectedIndex != 0)
                     throw new Exception("Background controls must initially be disabled with the original background selected.");
                 typeof(MainWindow).GetField("_selectedImage", BindingFlags.Instance | BindingFlags.NonPublic)!
