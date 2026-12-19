@@ -2,11 +2,20 @@
 
 A Windows desktop app for customizing folder icons with colorful emoji or your own pictures. Created with ❤️ by [Grouvya!](https://grouvya.site/).
 
-![Emoji Folder Icon showing its guided emoji gallery, preview, folder controls, and apply action](docs/images/app.jpg)
+![Emoji Folder Icon 2.1.0 showing its guided emoji gallery, preview, folder controls, and apply action](docs/images/app-2.1.0.jpg)
 
 ## Download
 
-Download the [latest Windows x64 release](https://github.com/Grouvya/EmojiFolderIcon/releases/latest). Run the setup executable to install for the current user, or extract the portable ZIP and run `EmojiFolderIcon.UI.exe`. Neither requires .NET to be installed. The installer is unsigned, so Windows SmartScreen may show a warning.
+**Current release: [v2.1.0](https://github.com/Grouvya/EmojiFolderIcon/releases/tag/v2.1.0)**
+
+- [Windows x64 installer](https://github.com/Grouvya/EmojiFolderIcon/releases/download/v2.1.0/EmojiFolderIcon-2.1.0-setup-win-x64.exe) — installs for the current user with Start menu shortcuts and an optional desktop shortcut.
+- [Windows x64 portable ZIP](https://github.com/Grouvya/EmojiFolderIcon/releases/download/v2.1.0/EmojiFolderIcon-2.1.0-portable-win-x64.zip) — extract and run `EmojiFolderIcon.UI.exe`.
+
+Neither requires .NET to be installed. The installer is unsigned, so Windows SmartScreen may show a warning. See [all releases](https://github.com/Grouvya/EmojiFolderIcon/releases) for other versions.
+
+## What's new in 2.1.0
+
+A guided three-step interface, clearer destination previews, and colorful controls make choosing and applying icons easier. This release also adds multi-folder changes with undo and restoration, per-user desktop-icon customization, automatic solid-background removal, favorites, presets, and a Windows installer.
 
 ## Features
 
