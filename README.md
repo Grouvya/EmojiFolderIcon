@@ -2,7 +2,11 @@
 
 A Windows desktop app for customizing folder icons with colorful emoji or your own pictures. Created with ❤️ by [Grouvya!](https://grouvya.site/).
 
-![Emoji Folder Icon app showing the emoji gallery, preview, and folder controls](docs/images/app.jpg)
+![Emoji Folder Icon showing the emoji gallery, custom-image background selector, and folder controls](docs/images/app.jpg)
+
+## Download
+
+Download the [latest portable Windows x64 release](https://github.com/Grouvya/EmojiFolderIcon/releases/latest), extract the ZIP, and run `EmojiFolderIcon.UI.exe`. No .NET installation is needed.
 
 ## Features
 
