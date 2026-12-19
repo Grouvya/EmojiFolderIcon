@@ -8,10 +8,15 @@ A Windows desktop app for customizing folder icons with colorful emoji or your o
 
 **Current release: [v2.1.0](https://github.com/Grouvya/EmojiFolderIcon/releases/tag/v2.1.0)**
 
-- [Windows x64 installer](https://github.com/Grouvya/EmojiFolderIcon/releases/download/v2.1.0/EmojiFolderIcon-2.1.0-setup-win-x64.exe) — installs for the current user with Start menu shortcuts and an optional desktop shortcut.
+- [Windows x64 installer](https://github.com/Grouvya/EmojiFolderIcon/releases/download/v2.1.0/EmojiFolderIcon-2.1.0-standard-setup-win-x64.exe) — standard multi-file deployment; installs for the current user with Start menu shortcuts and an optional desktop shortcut.
 - [Windows x64 portable ZIP](https://github.com/Grouvya/EmojiFolderIcon/releases/download/v2.1.0/EmojiFolderIcon-2.1.0-portable-win-x64.zip) — extract and run `EmojiFolderIcon.UI.exe`.
 
 Neither requires .NET to be installed. The installer is unsigned, so Windows SmartScreen may show a warning. See [all releases](https://github.com/Grouvya/EmojiFolderIcon/releases) for other versions.
+
+The original v2.1.0 installer was detected by Defender and has been replaced.
+Microsoft Defender found no threats in the replacement installer and its app
+files during local scans on December 19, 2026. This does not guarantee acceptance
+by every antivirus product. The portable ZIP remains the original single-file build.
 
 ## What's new in 2.1.0
 

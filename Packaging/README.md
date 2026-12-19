@@ -6,12 +6,13 @@ Install the .NET 8 SDK and [NSIS 3](https://nsis.sourceforge.io/Download), then
 run these commands from the repository root in PowerShell:
 
 ```powershell
-dotnet publish .\UI\EmojiFolderIcon.UI.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o .\dist\installer-publish
-& 'C:\Program Files (x86)\NSIS\makensis.exe' '/DPUBLISH_DIR=..\dist\installer-publish' '/DOUTPUT_FILE=..\dist\EmojiFolderIcon-2.1.0-setup-win-x64.exe' .\Packaging\Installer.nsi
+dotnet publish .\UI\EmojiFolderIcon.UI.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:IncludeNativeLibrariesForSelfExtract=false -p:DebugType=None -p:DebugSymbols=false -o .\dist\installer-standard-publish
+.\Packaging\BuildInstaller.ps1 -PublishDirectory .\dist\installer-standard-publish -OutputFile .\dist\EmojiFolderIcon-2.1.0-standard-setup-win-x64.exe -Compiler 'C:\Program Files (x86)\NSIS\makensis.exe'
 ```
 
-Adjust the compiler path if NSIS is installed elsewhere. NSIS resolves these
-relative paths from the script's `Packaging` directory. The installer targets
+Adjust the compiler path if NSIS is installed elsewhere. The builder refuses
+to overwrite an existing installer and generates an exact-file uninstall
+manifest. The installer targets
 64-bit Windows, installs per user without administrator rights, creates Start
 menu shortcuts, and offers an optional desktop shortcut. Uninstall retains
 settings, folder restore records, generated icons, and unrelated files. Disable
@@ -19,6 +20,15 @@ the optional Explorer menu in the app before uninstalling to remove its entry.
 
 The installer and app are not code-signed. Windows SmartScreen may show a
 warning; signing requires a trusted publisher certificate.
+
+The installer uses a standard multi-file .NET deployment rather than a nested
+self-extracting app bundle. All runtime files stay in the installation directory.
+This is not a guarantee of antivirus acceptance. Scan release artifacts before
+distribution; do not disable protection or add exclusions. If a known-clean build
+is detected, submit it for review at
+https://www.microsoft.com/en-us/wdsi/filesubmission.
+Sign the app and installer with a trusted publisher certificate when available;
+do not install a self-signed certificate into users' trust stores.
 
 ## MSIX packaging
 

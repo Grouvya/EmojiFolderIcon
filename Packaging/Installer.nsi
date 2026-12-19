@@ -8,6 +8,9 @@ Unicode true
 !ifndef OUTPUT_FILE
   !error "Pass /DOUTPUT_FILE=<installer path> to makensis."
 !endif
+!ifndef PAYLOAD_UNINSTALL
+  !error "Build with BuildInstaller.ps1 to generate the payload uninstall manifest."
+!endif
 !ifndef PRODUCT_ID
   !define PRODUCT_ID "EmojiFolderIcon"
 !endif
@@ -56,7 +59,7 @@ Section "Emoji Folder Icon" SEC_APP
   SectionIn RO
   SetShellVarContext current
   SetOutPath "$INSTDIR"
-  File "${PUBLISH_DIR}\EmojiFolderIcon.UI.exe"
+  File /r "${PUBLISH_DIR}\*"
   File "..\LICENSE"
   File /oname=UNICODE-LICENSE.txt "..\Core\Data\UNICODE-LICENSE.txt"
   File "..\README.md"
@@ -89,7 +92,7 @@ Section "Uninstall"
   ${If} $0 == 1
     Delete "$DESKTOP\${MENU_NAME}.lnk"
   ${EndIf}
-  Delete "$INSTDIR\EmojiFolderIcon.UI.exe"
+  !include "${PAYLOAD_UNINSTALL}"
   Delete "$INSTDIR\LICENSE"
   Delete "$INSTDIR\UNICODE-LICENSE.txt"
   Delete "$INSTDIR\README.md"
