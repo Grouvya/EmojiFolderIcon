@@ -35,7 +35,13 @@ namespace EmojiFolderIcon.Core
             string content = iconIsInFolder
                 ? $"\n[.ShellClassInfo]\nIconFile={Path.GetFileName(iconPathFull)}\nIconIndex=0\n"
                 : $"\n[.ShellClassInfo]\nIconResource={iconPathFull}\n";
-            File.WriteAllText(iniPath, content);
+            using (var stream = new FileStream(iniPath, FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
+            using (var writer = new StreamWriter(stream))
+            {
+                stream.SetLength(0);
+                writer.Write(content);
+            }
+            File.SetAttributes(iniPath, File.GetAttributes(iniPath) | FileAttributes.Hidden);
 
             // 2. Set the folder's Read-Only attribute (required for Windows to honor desktop.ini)
             SetReadOnly(folderPath, true);

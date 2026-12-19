@@ -4,7 +4,6 @@ using System.Diagnostics;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media.Imaging;
 using System.Windows.Navigation;
 using System.IO;
 using System.Windows.Forms;
@@ -25,6 +24,8 @@ namespace EmojiFolderIcon.UI
         private EmojiItemWithImage[] _allEmojiItems = Array.Empty<EmojiItemWithImage>();
         private string _selectedCategory = "";
         private bool _updatingEmojiList;
+        private bool _updatingBackground;
+        private CustomImageBackground _lastPreviewBackground = CustomImageBackground.Keep;
 
         public MainWindow()
         {
@@ -104,16 +105,15 @@ namespace EmojiFolderIcon.UI
             {
                 var items = new System.Collections.Generic.List<EmojiItemWithImage>();
                 
-                foreach (var (cat, emojis, keywords) in EmojiLibrary.Categories)
+                foreach (var (cat, emojis, _) in EmojiLibrary.Categories)
                 {
                     for (int i = 0; i < emojis.Length; i++)
                     {
-                        string keyword = i < keywords.Length ? keywords[i] : "";
                         var emojiImage = EmojiRenderer.RenderEmojiToImage(emojis[i], 90);
                         items.Add(new EmojiItemWithImage 
                         { 
                             Emoji = emojis[i], 
-                            Keyword = keyword,
+                            Keyword = EmojiSearch.GetName(emojis[i]),
                             Category = cat,
                             ColorfulImage = emojiImage
                         });
@@ -133,11 +133,8 @@ namespace EmojiFolderIcon.UI
             // Filter emojis by search term
             if (!string.IsNullOrEmpty(filter))
             {
-                var searchLower = filter.ToLower();
                 filtered = filtered
-                    .Where(e => e.Emoji.Contains(filter) || 
-                                e.Keyword.Contains(searchLower) ||
-                                e.Category.Contains(filter, StringComparison.OrdinalIgnoreCase))
+                    .Where(e => EmojiSearch.Matches(e.Emoji, e.Category, filter))
                     .ToArray();
             }
 
@@ -175,6 +172,7 @@ namespace EmojiFolderIcon.UI
                 var preview = _converter.RenderBitmapSource(item.Emoji, 128);
                 _selectedEmoji = item.Emoji;
                 _selectedImage = "";
+                BackgroundSelector.IsEnabled = false;
                 TxtSelectedImage.Text = "No image selected";
                 IconPreview.Source = preview;
                 TxtPreview.Text = "Selected emoji";
@@ -203,17 +201,14 @@ namespace EmojiFolderIcon.UI
             {
                 try
                 {
-                    var preview = new BitmapImage();
-                    preview.BeginInit();
-                    preview.CacheOption = BitmapCacheOption.OnLoad;
-                    preview.DecodePixelWidth = 256;
-                    preview.UriSource = new Uri(openFileDialog.FileName);
-                    preview.EndInit();
-                    preview.Freeze();
+                    var background = (CustomImageBackground)BackgroundSelector.SelectedIndex;
+                    var preview = _converter.RenderCustomImagePreview(openFileDialog.FileName, background);
 
                     _selectedImage = openFileDialog.FileName;
                     _selectedEmoji = "";
                     EmojiGrid.SelectedItem = null;
+                    BackgroundSelector.IsEnabled = true;
+                    _lastPreviewBackground = background;
                     TxtSelectedImage.Text = Path.GetFileName(_selectedImage);
                     IconPreview.Source = preview;
                     TxtPreview.Text = "Custom image";
@@ -222,6 +217,26 @@ namespace EmojiFolderIcon.UI
                 {
                     System.Windows.Forms.MessageBox.Show($"Could not load the image: {ex.Message}");
                 }
+            }
+        }
+
+        private void BackgroundSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_updatingBackground || string.IsNullOrEmpty(_selectedImage))
+                return;
+
+            var background = (CustomImageBackground)BackgroundSelector.SelectedIndex;
+            try
+            {
+                IconPreview.Source = _converter.RenderCustomImagePreview(_selectedImage, background);
+                _lastPreviewBackground = background;
+            }
+            catch (Exception ex)
+            {
+                _updatingBackground = true;
+                try { BackgroundSelector.SelectedIndex = (int)_lastPreviewBackground; }
+                finally { _updatingBackground = false; }
+                System.Windows.Forms.MessageBox.Show($"Could not update the image preview: {ex.Message}");
             }
         }
 
@@ -246,7 +261,7 @@ namespace EmojiFolderIcon.UI
                 if (!string.IsNullOrEmpty(_selectedImage))
                 {
                     // Convert custom image to ICO
-                    _converter.ConvertImageToIcon(_selectedImage, iconPath);
+                    _converter.ConvertImageToIcon(_selectedImage, iconPath, (CustomImageBackground)BackgroundSelector.SelectedIndex);
                 }
                 else
                 {

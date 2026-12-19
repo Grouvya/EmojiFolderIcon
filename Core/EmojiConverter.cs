@@ -1,10 +1,18 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using SkiaSharp;
 using SkiaSharp.HarfBuzz;
 
 namespace EmojiFolderIcon.Core
 {
+    public enum CustomImageBackground
+    {
+        Keep,
+        White,
+        Black
+    }
+
     /// <summary>
     /// Renders a Unicode emoji into a full-color Windows icon file (.ico) or a PNG preview.
     ///
@@ -89,6 +97,11 @@ namespace EmojiFolderIcon.Core
             DrawCentered(dst, master, size);
             dst.Canvas.Flush();
 
+            return ToBitmapSource(dst);
+        }
+
+        private static System.Windows.Media.Imaging.BitmapSource ToBitmapSource(SKSurface dst)
+        {
             var pixmap = dst.PeekPixels();
             int w = pixmap.Width;
             int h = pixmap.Height;
@@ -315,27 +328,31 @@ namespace EmojiFolderIcon.Core
                 off += payloads[i].Length;
             }
 
-            using var bw = new BinaryWriter(new FileStream(outputPath, FileMode.Create, FileAccess.Write));
-            bw.Write((ushort)0);   // reserved
-            bw.Write((ushort)1);   // type = 1 (icon)
-            bw.Write((ushort)n);   // count
-            for (int i = 0; i < n; i++)
+            using (var stream = new FileStream(outputPath, FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
+            using (var bw = new BinaryWriter(stream))
             {
-                int size = IconSizes[i];
-                byte w = size >= 256 ? (byte)0 : (byte)size; // 0 means 256
-                byte h = size >= 256 ? (byte)0 : (byte)size;
-                bw.Write(w);
-                bw.Write(h);
-                bw.Write((byte)0);                 // colorCount
-                bw.Write((byte)0);                 // reserved
-                bw.Write((ushort)1);               // planes
-                bw.Write((ushort)32);              // bitCount
-                bw.Write((uint)payloads[i].Length); // bytesInRes
-                bw.Write((uint)offsets[i]);          // imageOffset
+                stream.SetLength(0);
+                bw.Write((ushort)0);   // reserved
+                bw.Write((ushort)1);   // type = 1 (icon)
+                bw.Write((ushort)n);   // count
+                for (int i = 0; i < n; i++)
+                {
+                    int size = IconSizes[i];
+                    byte w = size >= 256 ? (byte)0 : (byte)size; // 0 means 256
+                    byte h = size >= 256 ? (byte)0 : (byte)size;
+                    bw.Write(w);
+                    bw.Write(h);
+                    bw.Write((byte)0);                 // colorCount
+                    bw.Write((byte)0);                 // reserved
+                    bw.Write((ushort)1);               // planes
+                    bw.Write((ushort)32);              // bitCount
+                    bw.Write((uint)payloads[i].Length); // bytesInRes
+                    bw.Write((uint)offsets[i]);          // imageOffset
+                }
+                for (int i = 0; i < n; i++)
+                    bw.Write(payloads[i]);
             }
-            for (int i = 0; i < n; i++)
-                bw.Write(payloads[i]);
-            bw.Flush();
+            File.SetAttributes(outputPath, File.GetAttributes(outputPath) | FileAttributes.Hidden);
         }
 
         private static void WriteInt16(byte[] data, ref int offset, ushort value)
@@ -359,64 +376,116 @@ namespace EmojiFolderIcon.Core
         /// </summary>
         /// <param name="imagePath">Path to the input image file.</param>
         /// <param name="outputPath">The path where the .ico file should be saved.</param>
-        public void ConvertImageToIcon(string imagePath, string outputPath)
+        public void ConvertImageToIcon(string imagePath, string outputPath, CustomImageBackground background = CustomImageBackground.Keep)
         {
-            if (!File.Exists(imagePath))
-                throw new FileNotFoundException($"Image file not found: {imagePath}");
             if (string.IsNullOrEmpty(outputPath))
                 throw new ArgumentException("Output path is required.", nameof(outputPath));
 
-            // Load the custom image
-            byte[] imageData = File.ReadAllBytes(imagePath);
-            using var stream = new MemoryStream(imageData);
-            using var codec = SKCodec.Create(stream);
-            if (codec == null)
-                throw new InvalidOperationException("Failed to decode image. Ensure it's a valid image format.");
-
-            using var originalBitmap = SKBitmap.Decode(codec);
-            if (originalBitmap == null)
-                throw new InvalidOperationException("Failed to decode image bitmap.");
-
-            // Create payloads for each icon size
+            using var originalBitmap = LoadCustomImage(imagePath, background);
             byte[][] payloads = new byte[IconSizes.Length][];
             for (int i = 0; i < IconSizes.Length; i++)
             {
                 int size = IconSizes[i];
-                byte[] bgra = ResizeAndExtractBgra(originalBitmap, size);
-                payloads[i] = BuildBmpPayload(size, bgra);
+                using var surface = RenderCustomImage(originalBitmap, size, background);
+                payloads[i] = BuildBmpPayload(size, ExtractBgraBottomUp(surface));
             }
 
             WriteIco(outputPath, payloads);
             Console.WriteLine($"Converted image to {outputPath} ({IconSizes.Length} sizes)");
         }
 
-        /// <summary>
-        /// Resizes an image to a specific size and extracts bottom-up BGRA pixels for ICO embedding.
-        /// </summary>
-        private static byte[] ResizeAndExtractBgra(SKBitmap source, int targetSize)
+        public System.Windows.Media.Imaging.BitmapSource RenderCustomImagePreview(
+            string imagePath, CustomImageBackground background = CustomImageBackground.Keep, int size = 128)
         {
-            // Create a surface for the target size
-            using var dst = SKSurface.Create(targetSize, targetSize, SKColorType.Rgba8888, SKAlphaType.Premul);
-            
-            // Calculate scaling to fit the image (maintaining aspect ratio)
+            if (size <= 0)
+                throw new ArgumentOutOfRangeException(nameof(size));
+            using var image = LoadCustomImage(imagePath, background);
+            using var surface = RenderCustomImage(image, size, background);
+            return ToBitmapSource(surface);
+        }
+
+        private static SKBitmap LoadCustomImage(string imagePath, CustomImageBackground background)
+        {
+            if (background != CustomImageBackground.Keep && background != CustomImageBackground.White &&
+                background != CustomImageBackground.Black)
+                throw new ArgumentOutOfRangeException(nameof(background));
+            if (!File.Exists(imagePath))
+                throw new FileNotFoundException($"Image file not found: {imagePath}");
+            using var stream = File.OpenRead(imagePath);
+            using var codec = SKCodec.Create(stream)
+                ?? throw new InvalidOperationException("Failed to decode image. Ensure it's a valid image format.");
+            var bitmap = SKBitmap.Decode(codec)
+                ?? throw new InvalidOperationException("Failed to decode image bitmap.");
+            try
+            {
+                if (background != CustomImageBackground.Keep)
+                    RemoveEdgeBackground(bitmap, background);
+                return bitmap;
+            }
+            catch
+            {
+                bitmap.Dispose();
+                throw;
+            }
+        }
+
+        private static void RemoveEdgeBackground(SKBitmap bitmap, CustomImageBackground background)
+        {
+            int width = bitmap.Width;
+            int height = bitmap.Height;
+            SKColor[] pixels = bitmap.Pixels;
+            var visited = new bool[pixels.Length];
+            var pending = new Queue<int>();
+
+            void Enqueue(int x, int y)
+            {
+                int index = y * width + x;
+                if (visited[index])
+                    return;
+                var color = pixels[index];
+                bool matches = color.Alpha == 0 || (background == CustomImageBackground.White
+                    ? color.Red >= 239 && color.Green >= 239 && color.Blue >= 239
+                    : color.Red <= 16 && color.Green <= 16 && color.Blue <= 16);
+                if (!matches)
+                    return;
+                visited[index] = true;
+                pending.Enqueue(index);
+            }
+
+            for (int x = 0; x < width; x++) { Enqueue(x, 0); Enqueue(x, height - 1); }
+            for (int y = 0; y < height; y++) { Enqueue(0, y); Enqueue(width - 1, y); }
+            while (pending.Count > 0)
+            {
+                int index = pending.Dequeue();
+                int x = index % width;
+                int y = index / width;
+                pixels[index] = SKColors.Transparent;
+                if (x > 0) Enqueue(x - 1, y);
+                if (x + 1 < width) Enqueue(x + 1, y);
+                if (y > 0) Enqueue(x, y - 1);
+                if (y + 1 < height) Enqueue(x, y + 1);
+            }
+            bitmap.Pixels = pixels;
+        }
+
+        private static SKSurface RenderCustomImage(SKBitmap source, int targetSize, CustomImageBackground background)
+        {
+            var dst = SKSurface.Create(targetSize, targetSize, SKColorType.Rgba8888, SKAlphaType.Premul);
             float scale = targetSize / (float)Math.Max(source.Width, source.Height);
             float scaledWidth = source.Width * scale;
             float scaledHeight = source.Height * scale;
             float offsetX = (targetSize - scaledWidth) / 2f;
             float offsetY = (targetSize - scaledHeight) / 2f;
 
-            // Draw white background
-            dst.Canvas.DrawColor(SKColors.White);
-
-            // Draw the scaled image centered
-            var paint = new SKPaint { FilterQuality = SKFilterQuality.High, IsAntialias = true };
+            dst.Canvas.Clear(background == CustomImageBackground.Keep ? SKColors.White : SKColors.Transparent);
+            using var paint = new SKPaint { FilterQuality = SKFilterQuality.High, IsAntialias = true };
             dst.Canvas.DrawBitmap(source, 
                 new SKRect(0, 0, source.Width, source.Height),
                 new SKRect(offsetX, offsetY, offsetX + scaledWidth, offsetY + scaledHeight),
                 paint);
             dst.Canvas.Flush();
 
-            return ExtractBgraBottomUp(dst);
+            return dst;
         }
     }
 }

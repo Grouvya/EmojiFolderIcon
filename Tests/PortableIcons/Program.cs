@@ -34,6 +34,14 @@ class Program
             File.Copy(source, icon);
             var shell = new ShellManager();
             shell.SetFolderIcon(folder, icon);
+            string ini = Path.Combine(folder, "desktop.ini");
+            if ((File.GetAttributes(ini) & FileAttributes.Hidden) == 0)
+                throw new Exception("desktop.ini must be hidden.");
+            File.SetAttributes(ini, File.GetAttributes(ini) | FileAttributes.System);
+            shell.SetFolderIcon(folder, icon);
+            if ((File.GetAttributes(ini) & (FileAttributes.Hidden | FileAttributes.System)) !=
+                (FileAttributes.Hidden | FileAttributes.System))
+                throw new Exception("Reapplying the icon must preserve desktop.ini attributes.");
             CheckIconLocation(folder, icon);
             Directory.Move(folder, moved);
             CheckIconLocation(moved, Path.Combine(moved, "folder.ico"));
@@ -66,6 +74,13 @@ class Program
             catch (DirectoryNotFoundException) { }
             var converter = new EmojiConverter();
             converter.ConvertToIcon("🚀", storedIcon);
+            if ((File.GetAttributes(storedIcon) & FileAttributes.Hidden) == 0)
+                throw new Exception("Generated emoji icons must be hidden.");
+            File.SetAttributes(storedIcon, File.GetAttributes(storedIcon) | FileAttributes.System);
+            converter.ConvertToIcon("🚀", storedIcon);
+            if ((File.GetAttributes(storedIcon) & (FileAttributes.Hidden | FileAttributes.System)) !=
+                (FileAttributes.Hidden | FileAttributes.System))
+                throw new Exception("Rewriting an icon must preserve its attributes.");
             shell.SetFolderIcon(centralFolder, storedIcon);
             CheckExternalIconLocation(centralFolder, storedIcon);
             Directory.Move(centralFolder, centralMoved);
@@ -76,8 +91,8 @@ class Program
             converter.RenderPng("😀", imagePath);
             string imageIcon = IconStorage.CreateIconPath(documents);
             converter.ConvertImageToIcon(imagePath, imageIcon);
-            if (!File.Exists(imageIcon))
-                throw new Exception("The custom image icon was not saved in Documents.");
+            if (!File.Exists(imageIcon) || (File.GetAttributes(imageIcon) & FileAttributes.Hidden) == 0)
+                throw new Exception("The custom image icon was not saved as a hidden file in Documents.");
             Console.WriteLine("Portable folder icon checks passed.");
         }
         finally

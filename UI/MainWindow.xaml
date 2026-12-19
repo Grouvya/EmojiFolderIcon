@@ -5,6 +5,15 @@
         MinWidth="760" MinHeight="550" WindowStartupLocation="CenterScreen"
         Background="{DynamicResource AppBackground}" FontFamily="Segoe UI" UseLayoutRounding="True">
     <Window.Resources>
+        <DrawingBrush x:Key="TransparencyBrush" TileMode="Tile" Viewport="0,0,12,12"
+                      ViewportUnits="Absolute" Viewbox="0,0,12,12" ViewboxUnits="Absolute">
+            <DrawingBrush.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing Brush="#F6F6F6" Geometry="M0,0 H12 V12 H0 Z"/>
+                    <GeometryDrawing Brush="#DDDDDD" Geometry="M0,0 H6 V6 H0 Z M6,6 H12 V12 H6 Z"/>
+                </DrawingGroup>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
         <SolidColorBrush x:Key="AppBackground" Color="#F5F5F5"/>
         <SolidColorBrush x:Key="SurfaceBrush" Color="White"/>
         <SolidColorBrush x:Key="TextBrush" Color="Black"/>
@@ -250,7 +259,7 @@
                         <Grid.ColumnDefinitions><ColumnDefinition Width="106"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                         <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,14,0">
-                            <Border Width="72" Height="72" Background="White" BorderBrush="{DynamicResource OutlineBrush}"
+                            <Border Width="72" Height="72" Background="{StaticResource TransparencyBrush}" BorderBrush="{DynamicResource OutlineBrush}"
                                     BorderThickness="1" CornerRadius="9" HorizontalAlignment="Center">
                                 <Image x:Name="IconPreview" Width="64" Height="64" Stretch="Uniform" AutomationProperties.Name="Icon preview"/>
                             </Border>
@@ -283,6 +292,17 @@
                                                    ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                                     </Border>
                                 </Grid>
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                    <TextBlock Text="Background" VerticalAlignment="Center" FontSize="12"
+                                               Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,8,0"/>
+                                    <ComboBox x:Name="BackgroundSelector" Width="150" MinHeight="28" SelectedIndex="0"
+                                              IsEnabled="False" SelectionChanged="BackgroundSelector_SelectionChanged"
+                                              AutomationProperties.Name="Custom image background">
+                                        <ComboBoxItem Content="Keep background"/>
+                                        <ComboBoxItem Content="Remove white"/>
+                                        <ComboBoxItem Content="Remove black"/>
+                                    </ComboBox>
+                                </StackPanel>
                             </StackPanel>
                             <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
                                 <Button x:Name="BtnRefresh" Content="Refresh cache" Click="BtnRefresh_Click" Style="{StaticResource ActionButtonStyle}" Margin="0,0,8,0"/>
