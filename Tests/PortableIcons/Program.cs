@@ -23,6 +23,9 @@ class Program
         string root = Path.Combine(Path.GetTempPath(), "EmojiFolderIconTest-" + Guid.NewGuid().ToString("N"));
         string folder = Path.Combine(root, "original");
         string moved = Path.Combine(root, "moved-📁");
+        string documents = Path.Combine(root, "Documents");
+        string centralFolder = Path.Combine(root, "central-folder");
+        string centralMoved = Path.Combine(root, "central-moved");
         Directory.CreateDirectory(folder);
         try
         {
@@ -41,13 +44,63 @@ class Program
             if (!File.ReadAllText(Path.Combine(moved, "desktop.ini")).Contains($"IconResource={externalIcon}"))
                 throw new Exception("External icon paths must remain absolute.");
             shell.RemoveFolderIcon(moved);
+
+            Directory.CreateDirectory(documents);
+            Directory.CreateDirectory(centralFolder);
+            string storageDirectory = Path.Combine(documents, "EmojiFolderIcon");
+            Directory.CreateDirectory(storageDirectory);
+            File.SetAttributes(storageDirectory, File.GetAttributes(storageDirectory) | FileAttributes.ReadOnly);
+            string storedIcon = IconStorage.CreateIconPath(documents);
+            var storageAttributes = File.GetAttributes(storageDirectory);
+            if (Path.GetDirectoryName(storedIcon) != storageDirectory ||
+                (storageAttributes & (FileAttributes.Hidden | FileAttributes.ReadOnly)) !=
+                (FileAttributes.Hidden | FileAttributes.ReadOnly))
+                throw new Exception("The icon directory must be hidden without losing existing attributes.");
+            if (storedIcon == IconStorage.CreateIconPath(documents))
+                throw new Exception("Icon paths must be unique.");
+            try
+            {
+                IconStorage.CreateIconPath("");
+                throw new Exception("A missing Documents folder must be rejected.");
+            }
+            catch (DirectoryNotFoundException) { }
+            var converter = new EmojiConverter();
+            converter.ConvertToIcon("🚀", storedIcon);
+            shell.SetFolderIcon(centralFolder, storedIcon);
+            CheckExternalIconLocation(centralFolder, storedIcon);
+            Directory.Move(centralFolder, centralMoved);
+            CheckExternalIconLocation(centralMoved, storedIcon);
+            shell.RemoveFolderIcon(centralMoved);
+
+            string imagePath = Path.Combine(root, "custom.png");
+            converter.RenderPng("😀", imagePath);
+            string imageIcon = IconStorage.CreateIconPath(documents);
+            converter.ConvertImageToIcon(imagePath, imageIcon);
+            if (!File.Exists(imageIcon))
+                throw new Exception("The custom image icon was not saved in Documents.");
             Console.WriteLine("Portable folder icon checks passed.");
         }
         finally
         {
             if (Directory.Exists(folder)) File.SetAttributes(folder, FileAttributes.Normal);
             if (Directory.Exists(moved)) File.SetAttributes(moved, FileAttributes.Normal);
+            if (Directory.Exists(centralFolder)) File.SetAttributes(centralFolder, FileAttributes.Normal);
+            if (Directory.Exists(centralMoved)) File.SetAttributes(centralMoved, FileAttributes.Normal);
+            string storageDirectory = Path.Combine(documents, "EmojiFolderIcon");
+            if (Directory.Exists(storageDirectory)) File.SetAttributes(storageDirectory, FileAttributes.Normal);
             Directory.Delete(root, true);
+        }
+
+        static void CheckExternalIconLocation(string folder, string expected)
+        {
+            var ini = File.ReadAllText(Path.Combine(folder, "desktop.ini"));
+            if (!ini.Contains($"IconResource={expected}"))
+                throw new Exception("The stored icon path was not written to desktop.ini.");
+
+            var info = new ShellFileInfo();
+            if (SHGetFileInfo(folder, 0, ref info, (uint)Marshal.SizeOf<ShellFileInfo>(), 0x1000) == IntPtr.Zero ||
+                !string.Equals(Path.GetFullPath(info.DisplayName), expected, StringComparison.OrdinalIgnoreCase))
+                throw new Exception($"Windows did not resolve the stored icon: {info.DisplayName}");
         }
     }
 

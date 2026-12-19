@@ -17,7 +17,7 @@ A Windows desktop app for customizing folder icons with colorful emoji or your o
 
 - Windows 10 or 11 with the Segoe UI Emoji font.
 - .NET 8 SDK to build from source. Framework-dependent builds also require the .NET Desktop Runtime; self-contained builds do not.
-- Write access to the folder being customized.
+- Write access to the folder being customized and the user's Documents folder.
 
 ## Build and run
 
@@ -42,7 +42,7 @@ Run `EmojiFolderIcon.UI.exe` from that output directory. Windows may extract bun
 3. Check the preview and choose **Apply icon**. If Explorer does not update, try **Refresh cache**.
 4. Choose **Remove icon** to remove the folder customization.
 
-The app writes an `EmojiFolderIcon_*.ico` file and `desktop.ini` in the selected folder and sets the folder's read-only attribute for Windows shell customization. Keep both files with the folder when moving it. Previously generated icons are not migrated automatically.
+The app stores new `EmojiFolderIcon_*.ico` files in a hidden `EmojiFolderIcon` folder inside the user's Documents folder. It writes `desktop.ini` in the selected folder with the icon's full path and sets the folder's read-only attribute for Windows shell customization. Moving the selected folder on the same computer retains the reference, but moving it to another computer does not carry the icon with it. Previously generated icons are not migrated automatically.
 
 **Important:** Applying an icon overwrites the folder's existing `desktop.ini`, and removing an icon deletes that file. Back it up first if the folder already has other customizations. Generated icon files are not automatically deleted.
 

@@ -241,7 +241,7 @@ namespace EmojiFolderIcon.UI
 
             try
             {
-                string iconPath = Path.Combine(_selectedFolder, $"EmojiFolderIcon_{Guid.NewGuid():N}.ico");
+                string iconPath = IconStorage.CreateIconPath();
                 
                 if (!string.IsNullOrEmpty(_selectedImage))
                 {
