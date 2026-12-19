@@ -1,0 +1,76 @@
+# Emoji Folder Icon
+
+A Windows desktop app for customizing folder icons with colorful emoji or your own pictures. Created with ❤️ by [Grouvya!](https://grouvya.site/).
+
+![Emoji Folder Icon app showing the emoji gallery, preview, and folder controls](docs/images/app.jpg)
+
+## Features
+
+- Browse a colorful emoji grid by category and filter by emoji, category, or available keywords.
+- Preview the selected emoji or custom picture before applying it.
+- Apply or remove a folder icon, or request a Windows icon-cache refresh.
+- Choose from light, dark, and colorful themes.
+- Use a self-contained, portable Windows x64 build without installing .NET.
+- Open the creator's site or [donate via Revolut](https://revolut.me/grouvya) from the app.
+
+## Requirements
+
+- Windows 10 or 11 with the Segoe UI Emoji font.
+- .NET 8 SDK to build from source. Framework-dependent builds also require the .NET Desktop Runtime; self-contained builds do not.
+- Write access to the folder being customized.
+
+## Build and run
+
+From the repository root in PowerShell:
+
+```powershell
+dotnet run --project .\UI\EmojiFolderIcon.UI.csproj -c Release
+```
+
+To publish a portable, self-contained Windows x64 executable:
+
+```powershell
+dotnet publish .\UI\EmojiFolderIcon.UI.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o .\dist\EmojiFolderIcon-portable-win-x64
+```
+
+Run `EmojiFolderIcon.UI.exe` from that output directory. Windows may extract bundled native libraries to the user's temporary folder.
+
+## Usage
+
+1. Select an emoji in the gallery, or choose a custom image with **Browse** under **Custom image**.
+2. Select a folder using **Browse** under **Target folder**.
+3. Check the preview and choose **Apply icon**. If Explorer does not update, try **Refresh cache**.
+4. Choose **Remove icon** to remove the folder customization.
+
+The app writes an `EmojiFolderIcon_*.ico` file and `desktop.ini` in the selected folder and sets the folder's read-only attribute for Windows shell customization. Keep both files with the folder when moving it. Previously generated icons are not migrated automatically.
+
+**Important:** Applying an icon overwrites the folder's existing `desktop.ini`, and removing an icon deletes that file. Back it up first if the folder already has other customizations. Generated icon files are not automatically deleted.
+
+## Known limitations
+
+- Some emoji keyword labels are missing or inaccurate, so keyword search may not return the expected emoji. Searching by the emoji character or browsing categories can help.
+- Explorer may cache old folder icons; an icon-cache refresh or restarting Explorer may be needed.
+- Folder customization and rendering depend on Windows and its installed emoji font.
+
+## Project layout
+
+- `UI` — WPF window, emoji gallery, themes, and actions.
+- `Core` — emoji catalog, color rendering, icon generation, and Windows shell integration.
+- `Tests` — focused rendering and portable-folder checks.
+- `docs/images` — application screenshot.
+- `docs/archive` — historical plans, build notes, guides, and project summaries. These documents are preserved for reference and may describe older behavior; this README is the current guide.
+
+## Validation
+
+On Windows, run:
+
+```powershell
+dotnet run --project .\Tests\EmojiRendering\EmojiRendering.csproj -c Release
+dotnet run --project .\Tests\PortableIcons\PortableIcons.csproj -c Release
+```
+
+The portable icon check creates and moves temporary test folders and checks Windows shell icon resolution.
+
+## License
+
+[MIT](LICENSE)
