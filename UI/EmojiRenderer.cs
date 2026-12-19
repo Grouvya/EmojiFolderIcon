@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows.Media.Imaging;
 using SkiaSharp;
 using SkiaSharp.HarfBuzz;
+using EmojiFolderIcon.Core;
 
 namespace EmojiFolderIcon.UI
 {
@@ -30,6 +31,9 @@ namespace EmojiFolderIcon.UI
 
             canvas.Clear(SKColors.Transparent);
             canvas.DrawShapedText(Shaper, emoji, size / 2f, size / 2f + paint.TextSize / 3f, paint);
+            canvas.Flush();
+            using var pixmap = bitmap.PeekPixels();
+            EmojiColorizer.ColorizeMonochrome(pixmap);
 
             using var image = SKImage.FromBitmap(bitmap);
             using var png = image.Encode(SKEncodedImageFormat.Png, 100);

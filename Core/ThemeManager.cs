@@ -29,12 +29,12 @@ namespace EmojiFolderIcon.Core
                 "Dark", new ThemeColors
                 {
                     Name = "Dark",
-                    Background = Color.FromRgb(0x1e, 0x1e, 0x2d),
-                    Surface = Color.FromRgb(0x2d, 0x2d, 0x3d),
-                    Text = Color.FromRgb(0xff, 0xff, 0xff),
-                    TextSecondary = Color.FromRgb(0xb0, 0xb0, 0xb0),
-                    Border = Color.FromRgb(0x3d, 0x3d, 0x3d),
-                    Accent = Color.FromRgb(0x34, 0x98, 0xdb),
+                    Background = Color.FromRgb(0x13, 0x18, 0x25),
+                    Surface = Color.FromRgb(0x20, 0x27, 0x38),
+                    Text = Color.FromRgb(0xf5, 0xf7, 0xff),
+                    TextSecondary = Color.FromRgb(0xb3, 0xbf, 0xd3),
+                    Border = Color.FromRgb(0x38, 0x43, 0x58),
+                    Accent = Color.FromRgb(0x8e, 0xa2, 0xff),
                     Success = Color.FromRgb(0x00, 0xc8, 0x53),
                     Danger = Color.FromRgb(0xe6, 0x39, 0x46),
                     Warning = Color.FromRgb(0xff, 0xaa, 0x00)
@@ -44,12 +44,12 @@ namespace EmojiFolderIcon.Core
                 "Light", new ThemeColors
                 {
                     Name = "Light",
-                    Background = Color.FromRgb(0xf5, 0xf5, 0xf5),
+                    Background = Color.FromRgb(0xf2, 0xf4, 0xfa),
                     Surface = Color.FromRgb(0xff, 0xff, 0xff),
-                    Text = Color.FromRgb(0x00, 0x00, 0x00),
-                    TextSecondary = Color.FromRgb(0x5f, 0x63, 0x68),
-                    Border = Color.FromRgb(0xe0, 0xe0, 0xe0),
-                    Accent = Color.FromRgb(0x29, 0x80, 0xb9),
+                    Text = Color.FromRgb(0x1f, 0x29, 0x3d),
+                    TextSecondary = Color.FromRgb(0x60, 0x6d, 0x82),
+                    Border = Color.FromRgb(0xe1, 0xe6, 0xf0),
+                    Accent = Color.FromRgb(0x50, 0x66, 0xd8),
                     Success = Color.FromRgb(0x2e, 0x7d, 0x32),
                     Danger = Color.FromRgb(0xd3, 0x2f, 0x2f),
                     Warning = Color.FromRgb(0xf5, 0x7c, 0x00)

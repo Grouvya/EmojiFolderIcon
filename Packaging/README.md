@@ -1,4 +1,26 @@
-# MSIX packaging
+# Windows packaging
+
+## Per-user installer
+
+Install the .NET 8 SDK and [NSIS 3](https://nsis.sourceforge.io/Download), then
+run these commands from the repository root in PowerShell:
+
+```powershell
+dotnet publish .\UI\EmojiFolderIcon.UI.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o .\dist\installer-publish
+& 'C:\Program Files (x86)\NSIS\makensis.exe' '/DPUBLISH_DIR=..\dist\installer-publish' '/DOUTPUT_FILE=..\dist\EmojiFolderIcon-2.1.0-setup-win-x64.exe' .\Packaging\Installer.nsi
+```
+
+Adjust the compiler path if NSIS is installed elsewhere. NSIS resolves these
+relative paths from the script's `Packaging` directory. The installer targets
+64-bit Windows, installs per user without administrator rights, creates Start
+menu shortcuts, and offers an optional desktop shortcut. Uninstall retains
+settings, folder restore records, generated icons, and unrelated files. Disable
+the optional Explorer menu in the app before uninstalling to remove its entry.
+
+The installer and app are not code-signed. Windows SmartScreen may show a
+warning; signing requires a trusted publisher certificate.
+
+## MSIX packaging
 
 The MSIX builder produces a self-contained, x64 Windows desktop package targeting Windows 10 version 2004 and later. It declares the `runFullTrust` capability because the app is a WPF desktop application.
 

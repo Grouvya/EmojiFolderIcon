@@ -9,6 +9,7 @@
     <ApplicationIcon>App.ico</ApplicationIcon>
     <AssemblyName>EmojiFolderIcon.UI</AssemblyName>
     <RootNamespace>EmojiFolderIcon.UI</RootNamespace>
+    <Version>2.1.0</Version>
   </PropertyGroup>
 
   <ItemGroup>

@@ -1,7 +1,7 @@
 <Application xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:EmojiFolderIcon.UI"
-             StartupUri="MainWindow.xaml">
+             x:Class="EmojiFolderIcon.UI.App">
     <Application.Resources>
     </Application.Resources>
 </Application>

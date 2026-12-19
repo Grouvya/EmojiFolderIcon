@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using SkiaSharp;
 using SkiaSharp.HarfBuzz;
 
@@ -10,7 +11,57 @@ namespace EmojiFolderIcon.Core
     {
         Keep,
         White,
-        Black
+        Black,
+        Auto
+    }
+
+    /// <summary>
+    /// Immutable custom-image edits. Crop coordinates are fractions of the original image;
+    /// zoom magnifies the cropped image about its center. Set cropLeft and cropTop to
+    /// (1 - cropWidth) / 2 and (1 - cropHeight) / 2 for a centered crop.
+    /// The output remains transparent unless compositeKeepOnWhite is enabled with Keep.
+    /// Background removal is edge-connected and tolerance is the maximum per-channel
+    /// distance from the detected color, black, or white (0-255). Removal happens before cropping.
+    /// </summary>
+    public sealed class CustomImageEditOptions
+    {
+        public CustomImageEditOptions(
+            CustomImageBackground background = CustomImageBackground.Keep, int tolerance = 16,
+            float cropLeft = 0, float cropTop = 0, float cropWidth = 1, float cropHeight = 1,
+            float zoom = 1, bool compositeKeepOnWhite = false)
+        {
+            if (background != CustomImageBackground.Keep && background != CustomImageBackground.White &&
+                background != CustomImageBackground.Black && background != CustomImageBackground.Auto)
+                throw new ArgumentOutOfRangeException(nameof(background));
+            if (tolerance < 0 || tolerance > 255)
+                throw new ArgumentOutOfRangeException(nameof(tolerance));
+            if (!float.IsFinite(cropLeft) || !float.IsFinite(cropTop) ||
+                !float.IsFinite(cropWidth) || !float.IsFinite(cropHeight) ||
+                cropLeft < 0 || cropTop < 0 || cropWidth <= 0 || cropHeight <= 0 ||
+                (double)cropLeft + cropWidth > 1 || (double)cropTop + cropHeight > 1)
+                throw new ArgumentOutOfRangeException(nameof(cropWidth), "Crop must be a non-empty rectangle within the image.");
+            if (!float.IsFinite(zoom) || zoom < 1 || zoom > 1000)
+                throw new ArgumentOutOfRangeException(nameof(zoom), "Zoom must be between 1 and 1000.");
+
+            Background = background;
+            Tolerance = tolerance;
+            CropLeft = cropLeft;
+            CropTop = cropTop;
+            CropWidth = cropWidth;
+            CropHeight = cropHeight;
+            Zoom = zoom;
+            CompositeKeepOnWhite = compositeKeepOnWhite;
+        }
+
+        public CustomImageBackground Background { get; }
+        public int Tolerance { get; }
+        public float CropLeft { get; }
+        public float CropTop { get; }
+        public float CropWidth { get; }
+        public float CropHeight { get; }
+        public float Zoom { get; }
+        /// <summary>Composites onto opaque white only when Background is Keep.</summary>
+        public bool CompositeKeepOnWhite { get; }
     }
 
     /// <summary>
@@ -184,6 +235,7 @@ namespace EmojiFolderIcon.Core
 
             int minX = MasterSize, minY = MasterSize, maxX = -1, maxY = -1;
             var boundsPixmap = masterSurface.PeekPixels();
+            EmojiColorizer.ColorizeMonochrome(boundsPixmap);
             var boundsSpan = boundsPixmap.GetPixelSpan();
             int boundsRowBytes = boundsPixmap.RowBytes;
             for (int y = 0; y < MasterSize; y++)
@@ -377,16 +429,26 @@ namespace EmojiFolderIcon.Core
         /// <param name="imagePath">Path to the input image file.</param>
         /// <param name="outputPath">The path where the .ico file should be saved.</param>
         public void ConvertImageToIcon(string imagePath, string outputPath, CustomImageBackground background = CustomImageBackground.Keep)
+            => ConvertImageToIconCore(imagePath, outputPath, new CustomImageEditOptions(background, compositeKeepOnWhite: true));
+
+        /// <summary>
+        /// Exports edits with transparency by default. The options can request legacy white
+        /// composition when keeping the background. Other preview backgrounds belong in the UI.
+        /// </summary>
+        public void ConvertImageToIcon(string imagePath, string outputPath, CustomImageEditOptions options)
+            => ConvertImageToIconCore(imagePath, outputPath, options ?? throw new ArgumentNullException(nameof(options)));
+
+        private static void ConvertImageToIconCore(string imagePath, string outputPath, CustomImageEditOptions options)
         {
             if (string.IsNullOrEmpty(outputPath))
                 throw new ArgumentException("Output path is required.", nameof(outputPath));
 
-            using var originalBitmap = LoadCustomImage(imagePath, background);
+            using var originalBitmap = LoadCustomImage(imagePath, options);
             byte[][] payloads = new byte[IconSizes.Length][];
             for (int i = 0; i < IconSizes.Length; i++)
             {
                 int size = IconSizes[i];
-                using var surface = RenderCustomImage(originalBitmap, size, background);
+                using var surface = RenderCustomImage(originalBitmap, size, options);
                 payloads[i] = BuildBmpPayload(size, ExtractBgraBottomUp(surface));
             }
 
@@ -396,19 +458,28 @@ namespace EmojiFolderIcon.Core
 
         public System.Windows.Media.Imaging.BitmapSource RenderCustomImagePreview(
             string imagePath, CustomImageBackground background = CustomImageBackground.Keep, int size = 128)
+            => RenderCustomImagePreviewCore(imagePath, new CustomImageEditOptions(background, compositeKeepOnWhite: true), size);
+
+        /// <summary>
+        /// Returns a frozen preview, transparent by default; composite it over a UI-selected background.
+        /// The options can request legacy white composition when keeping the background.
+        /// </summary>
+        public System.Windows.Media.Imaging.BitmapSource RenderCustomImagePreview(
+            string imagePath, CustomImageEditOptions options, int size = 128)
+            => RenderCustomImagePreviewCore(imagePath, options ?? throw new ArgumentNullException(nameof(options)), size);
+
+        private static System.Windows.Media.Imaging.BitmapSource RenderCustomImagePreviewCore(
+            string imagePath, CustomImageEditOptions options, int size)
         {
             if (size <= 0)
                 throw new ArgumentOutOfRangeException(nameof(size));
-            using var image = LoadCustomImage(imagePath, background);
-            using var surface = RenderCustomImage(image, size, background);
+            using var image = LoadCustomImage(imagePath, options);
+            using var surface = RenderCustomImage(image, size, options);
             return ToBitmapSource(surface);
         }
 
-        private static SKBitmap LoadCustomImage(string imagePath, CustomImageBackground background)
+        private static SKBitmap LoadCustomImage(string imagePath, CustomImageEditOptions options)
         {
-            if (background != CustomImageBackground.Keep && background != CustomImageBackground.White &&
-                background != CustomImageBackground.Black)
-                throw new ArgumentOutOfRangeException(nameof(background));
             if (!File.Exists(imagePath))
                 throw new FileNotFoundException($"Image file not found: {imagePath}");
             using var stream = File.OpenRead(imagePath);
@@ -418,8 +489,8 @@ namespace EmojiFolderIcon.Core
                 ?? throw new InvalidOperationException("Failed to decode image bitmap.");
             try
             {
-                if (background != CustomImageBackground.Keep)
-                    RemoveEdgeBackground(bitmap, background);
+                if (options.Background != CustomImageBackground.Keep)
+                    RemoveEdgeBackground(bitmap, options.Background, options.Tolerance);
                 return bitmap;
             }
             catch
@@ -429,11 +500,14 @@ namespace EmojiFolderIcon.Core
             }
         }
 
-        private static void RemoveEdgeBackground(SKBitmap bitmap, CustomImageBackground background)
+        private static void RemoveEdgeBackground(SKBitmap bitmap, CustomImageBackground background, int tolerance)
         {
             int width = bitmap.Width;
             int height = bitmap.Height;
             SKColor[] pixels = bitmap.Pixels;
+            SKColor target = background == CustomImageBackground.White ? SKColors.White : SKColors.Black;
+            if (background == CustomImageBackground.Auto && !TryDetectBackground(pixels, width, height, tolerance, out target))
+                return;
             var visited = new bool[pixels.Length];
             var pending = new Queue<int>();
 
@@ -443,9 +517,10 @@ namespace EmojiFolderIcon.Core
                 if (visited[index])
                     return;
                 var color = pixels[index];
-                bool matches = color.Alpha == 0 || (background == CustomImageBackground.White
-                    ? color.Red >= 239 && color.Green >= 239 && color.Blue >= 239
-                    : color.Red <= 16 && color.Green <= 16 && color.Blue <= 16);
+                bool matches = color.Alpha == 0 ||
+                    (Math.Abs(color.Red - target.Red) <= tolerance &&
+                     Math.Abs(color.Green - target.Green) <= tolerance &&
+                     Math.Abs(color.Blue - target.Blue) <= tolerance);
                 if (!matches)
                     return;
                 visited[index] = true;
@@ -459,28 +534,67 @@ namespace EmojiFolderIcon.Core
                 int index = pending.Dequeue();
                 int x = index % width;
                 int y = index / width;
-                pixels[index] = SKColors.Transparent;
                 if (x > 0) Enqueue(x - 1, y);
                 if (x + 1 < width) Enqueue(x + 1, y);
                 if (y > 0) Enqueue(x, y - 1);
                 if (y + 1 < height) Enqueue(x, y + 1);
             }
+            if (background == CustomImageBackground.Auto &&
+                visited.Count(v => v) > pixels.Length * 0.98)
+                return;
+            for (int i = 0; i < pixels.Length; i++)
+                if (visited[i]) pixels[i] = SKColors.Transparent;
             bitmap.Pixels = pixels;
         }
 
-        private static SKSurface RenderCustomImage(SKBitmap source, int targetSize, CustomImageBackground background)
+        private static bool TryDetectBackground(SKColor[] pixels, int width, int height, int tolerance, out SKColor target)
+        {
+            var edges = new List<SKColor>();
+            for (int x = 0; x < width; x++)
+            {
+                edges.Add(pixels[x]);
+                if (height > 1) edges.Add(pixels[(height - 1) * width + x]);
+            }
+            for (int y = 1; y < height - 1; y++)
+            {
+                edges.Add(pixels[y * width]);
+                if (width > 1) edges.Add(pixels[y * width + width - 1]);
+            }
+            target = default;
+            if (edges.Count == 0 || edges.Count(c => c.Alpha < 240) > edges.Count / 5)
+                return false;
+
+            var dominant = edges.Where(c => c.Alpha >= 240)
+                .GroupBy(c => (c.Red >> 4, c.Green >> 4, c.Blue >> 4))
+                .OrderByDescending(g => g.Count()).First();
+            target = new SKColor((byte)dominant.Average(c => c.Red),
+                (byte)dominant.Average(c => c.Green), (byte)dominant.Average(c => c.Blue));
+            SKColor candidate = target;
+            int threshold = Math.Max(8, tolerance);
+            return edges.Count(c => c.Alpha >= 240 &&
+                Math.Abs(c.Red - candidate.Red) <= threshold &&
+                Math.Abs(c.Green - candidate.Green) <= threshold &&
+                Math.Abs(c.Blue - candidate.Blue) <= threshold) >= edges.Count * 0.65;
+        }
+
+        private static SKSurface RenderCustomImage(SKBitmap source, int targetSize, CustomImageEditOptions options)
         {
             var dst = SKSurface.Create(targetSize, targetSize, SKColorType.Rgba8888, SKAlphaType.Premul);
-            float scale = targetSize / (float)Math.Max(source.Width, source.Height);
-            float scaledWidth = source.Width * scale;
-            float scaledHeight = source.Height * scale;
+            float left = options.CropLeft * source.Width;
+            float top = options.CropTop * source.Height;
+            float width = options.CropWidth * source.Width;
+            float height = options.CropHeight * source.Height;
+            float scale = targetSize / Math.Max(width, height) * options.Zoom;
+            float scaledWidth = width * scale;
+            float scaledHeight = height * scale;
             float offsetX = (targetSize - scaledWidth) / 2f;
             float offsetY = (targetSize - scaledHeight) / 2f;
 
-            dst.Canvas.Clear(background == CustomImageBackground.Keep ? SKColors.White : SKColors.Transparent);
+            dst.Canvas.Clear(options.Background == CustomImageBackground.Keep && options.CompositeKeepOnWhite
+                ? SKColors.White : SKColors.Transparent);
             using var paint = new SKPaint { FilterQuality = SKFilterQuality.High, IsAntialias = true };
             dst.Canvas.DrawBitmap(source, 
-                new SKRect(0, 0, source.Width, source.Height),
+                new SKRect(left, top, left + width, top + height),
                 new SKRect(offsetX, offsetY, offsetX + scaledWidth, offsetY + scaledHeight),
                 paint);
             dst.Canvas.Flush();

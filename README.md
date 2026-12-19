@@ -6,14 +6,17 @@ A Windows desktop app for customizing folder icons with colorful emoji or your o
 
 ## Download
 
-Download the [latest portable Windows x64 release](https://github.com/Grouvya/EmojiFolderIcon/releases/latest), extract the ZIP, and run `EmojiFolderIcon.UI.exe`. No .NET installation is needed.
+Download the [latest Windows x64 release](https://github.com/Grouvya/EmojiFolderIcon/releases/latest). Run the setup executable to install for the current user, or extract the portable ZIP and run `EmojiFolderIcon.UI.exe`. Neither requires .NET to be installed. The installer is unsigned, so Windows SmartScreen may show a warning.
 
 ## Features
 
 - Browse a colorful emoji grid by category and search by emoji, name, or keyword.
 - Preview the selected emoji or custom picture before applying it.
-- Make a custom image's white or black background transparent.
-- Apply or remove a folder icon, or request a Windows icon-cache refresh.
+- Automatically remove a solid image background, or choose white, black, or no removal.
+- Apply icons to multiple folders, undo changes, and restore original settings.
+- Customize and restore This PC, User's Files, Network, and Recycle Bin icons for the current user.
+- Save favorites, presets, and recent choices; share settings and icon packs.
+- Optionally store generated icons inside their target folders.
 - Choose from light, dark, and colorful themes.
 - Use a self-contained, portable Windows x64 build without installing .NET.
 - Open the creator's site or [donate via Revolut](https://revolut.me/grouvya) from the app.
@@ -40,21 +43,25 @@ dotnet publish .\UI\EmojiFolderIcon.UI.csproj -c Release -r win-x64 --self-conta
 
 Run `EmojiFolderIcon.UI.exe` from that output directory. Windows may extract bundled native libraries to the user's temporary folder.
 
-For the unsigned MSIX builder and Microsoft Store submission requirements, see [Packaging/README.md](Packaging/README.md).
+For installer and MSIX build instructions, see [Packaging/README.md](Packaging/README.md).
 
 ## Usage
 
-1. Select an emoji in the gallery, or choose a custom image with **Browse** under **Custom image**.
-2. For a custom image, optionally choose **Remove white** or **Remove black** under **Background**.
-3. Select a folder using **Browse** under **Target folder**.
+1. Select an emoji in the gallery, or choose a custom image with **Browse** under **Custom image**. Press **Ctrl+F** to search.
+2. For a custom image, adjust the crop and background options as needed.
+3. Use **Choose** or **+ Add** under **Choose folders** to select destinations.
 4. Check the preview and choose **Apply icon**. If Explorer does not update, try **Refresh cache**.
-5. Choose **Remove icon** to remove the folder customization.
+5. Use **Undo last** or **Restore original** to revert changes.
 
-Background removal affects near-white or near-black pixels connected to the image edges. Matching parts of the subject that touch the background may also be removed; enclosed details are preserved.
+Automatic removal detects a dominant, nearly solid edge color; complex or already transparent edges are left unchanged. It is not AI and may be imperfect. Background removal affects matching colors connected to the image edges, including parts of the subject that touch the background; inspect the preview before applying.
 
-The app stores new hidden `EmojiFolderIcon_*.ico` files in a hidden `EmojiFolderIcon` folder inside the user's Documents folder. It writes a hidden `desktop.ini` in the selected folder with the icon's full path and sets the folder's read-only attribute for Windows shell customization. Moving the selected folder on the same computer retains the reference, but moving it to another computer does not carry the icon with it. Previously generated icons are not migrated automatically.
+By default the app stores generated icons in a hidden `EmojiFolderIcon` folder inside Documents. Select **Store icon inside each folder** for icons that travel with their folders. Existing icons are not migrated automatically.
 
-**Important:** Applying an icon overwrites the folder's existing `desktop.ini`, and removing an icon deletes that file. Back it up first if the folder already has other customizations. Generated icon files are not automatically deleted.
+The app preserves unrelated `desktop.ini` settings and keeps a hidden restore record in each customized folder. If `desktop.ini` is changed externally, restoration is refused rather than overwriting the change. Older customizations without restore records cannot be automatically undone. Generated icons are not automatically deleted.
+
+Use **Tools** for presets, settings, Explorer integration, and desktop-icon customization. Desktop-icon changes affect only This PC, User's Files, Network, and the Recycle Bin for the current user, not every system icon. The optional Explorer menu points to the app's executable: disable it in Tools before moving or uninstalling the app.
+
+Uninstall retains settings, restore records, and generated icons so existing customizations keep working. Settings and preset packs may contain your images; share exported JSON only with trusted people.
 
 ## Known limitations
 
@@ -65,8 +72,8 @@ The app stores new hidden `EmojiFolderIcon_*.ico` files in a hidden `EmojiFolder
 
 - `UI` — WPF window, emoji gallery, themes, and actions.
 - `Core` — emoji catalog, color rendering, icon generation, and Windows shell integration.
-- `Tests` — focused rendering and portable-folder checks.
-- `Packaging` — MSIX manifest and builder.
+- `Tests` — focused rendering, image editing, settings, and portable-folder checks.
+- `Packaging` — installer script and MSIX builder.
 - `docs/images` — application screenshot.
 - `docs/archive` — historical plans, build notes, guides, and project summaries. These documents are preserved for reference and may describe older behavior; this README is the current guide.
 
@@ -77,6 +84,8 @@ On Windows, run:
 ```powershell
 dotnet run --project .\Tests\EmojiRendering\EmojiRendering.csproj -c Release
 dotnet run --project .\Tests\PortableIcons\PortableIcons.csproj -c Release
+dotnet run --project .\Tests\ImageEditing\ImageEditing.csproj -c Release
+dotnet run --project .\Tests\Settings\Settings.csproj -c Release
 ```
 
 The portable icon check creates and moves temporary test folders and checks Windows shell icon resolution.
